@@ -1,3 +1,4 @@
+// game-module-cfg: target_os = "android"
 // CS Launcher host input: a frame's worth of events the host queued, played into the game the way
 // a real mouse and keyboard would be.
 //
