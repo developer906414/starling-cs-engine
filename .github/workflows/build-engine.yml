@@ -1,0 +1,89 @@
+name: build-engine
+
+# Builds only the Starling native game library (libhorizon_android.so) for arm64-v8a.
+# This is the engine that replaces the old bundled Horizon/CS Engine in CS Launcher.
+# Phone builds are not possible (Rust 1.90 + NDK r28c + rust-src), so the build runs here.
+on:
+  push:
+    branches: [starling, main]
+    tags: ['cs-engine-*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_so:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # JDK 25 is what Starling uses to link-check its original exporters; the library build itself
+      # only needs the NDK and Rust, but keeping the same toolchain avoids profile surprises.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install the pinned Android SDK pieces
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Install Rust 1.90 with rust-src and cargo-ndk
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal --component rust-src --target aarch64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: starling-engine-arm64
+          save-if: ${{ github.ref == 'refs/heads/starling' || github.ref == 'refs/heads/main' }}
+
+      - name: Build libhorizon_android.so (quick profile)
+        run: |
+          python3 - <<'PY'
+          import importlib.util
+          from pathlib import Path
+
+          root = Path.cwd()
+          spec = importlib.util.spec_from_file_location("starling_apk", root / "packaging/android/build_apk.py")
+          apk = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(apk)
+          ndk = Path(apk.os.environ["ANDROID_NDK_HOME"])
+          sdk = Path(apk.os.environ["ANDROID_HOME"])
+          apk.build_library("quick", ndk, sdk, abi="arm64-v8a")
+          built = root / "target" / "aarch64-linux-android" / "quick" / f"lib{apk.LIBRARY}.so"
+          assert built.is_file(), f"missing {built}"
+          out = root / "artifacts"
+          out.mkdir(exist_ok=True)
+          (out / built.name).write_bytes(built.read_bytes())
+          print(f"built {built} -> {out / built.name} ({built.stat().st_size} bytes)")
+          PY
+
+      - name: Verify the NativeActivity entry points
+        run: |
+          NM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          "$NM" -D --defined-only artifacts/libhorizon_android.so > /tmp/starling_symbols.txt
+          grep -q ' starling_on_create$' /tmp/starling_symbols.txt
+          grep -q ' android_main$' /tmp/starling_symbols.txt
+          echo "entry points OK"
+          sha256sum artifacts/libhorizon_android.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starling-engine-arm64
+          path: artifacts/libhorizon_android.so
+          if-no-files-found: error
+          retention-days: 30
