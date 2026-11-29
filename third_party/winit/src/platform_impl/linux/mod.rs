@@ -23,7 +23,7 @@ use crate::event_loop::{
     ActiveEventLoop as RootELW, AsyncRequestSerial, ControlFlow, DeviceEvents, EventLoopClosed,
 };
 use crate::icon::Icon;
-use crate::keyboard::Key;
+use crate::keyboard::{Key, NativeKey};
 use crate::platform::pump_events::PumpStatus;
 #[cfg(x11_platform)]
 use crate::platform::x11::{WindowType as XWindowType, XlibErrorHook};
@@ -635,6 +635,16 @@ impl Window {
 pub struct KeyEventExtra {
     pub text_with_all_modifiers: Option<SmolStr>,
     pub key_without_modifiers: Key,
+}
+
+impl Default for KeyEventExtra {
+    /// The window has no extra data: what [`event::KeyEvent::synthetic`] makes up.
+    fn default() -> Self {
+        Self {
+            text_with_all_modifiers: None,
+            key_without_modifiers: Key::Unidentified(NativeKey::Unidentified),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

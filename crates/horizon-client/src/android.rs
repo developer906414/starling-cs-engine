@@ -17,7 +17,8 @@ use std::sync::OnceLock;
 use winit::platform::android::activity::AndroidApp;
 
 /// The CS profile's own skin and cape (`nativeHostSkin`, `cs_launch`'s `skin`/`skin_model`/`cape`).
-#[cfg(feature = "cs-host")]
+/// Not gated on `cs-host`: `game/starling/host_input.rs` applies it and is compiled either way
+/// (a `host_mode()` read is cheap and always false without the feature).
 pub mod cs_skins;
 
 static APP: OnceLock<AndroidApp> = OnceLock::new();

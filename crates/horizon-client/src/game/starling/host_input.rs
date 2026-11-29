@@ -125,14 +125,7 @@ impl Game<'_> {
         };
         let state = host_state(down);
         let logical = host_logical_key(code);
-        let event = winit::event::KeyEvent {
-            physical_key: PhysicalKey::Code(code),
-            logical_key: logical,
-            text: None,
-            location: winit::keyboard::KeyLocation::Standard,
-            state,
-            repeat: false,
-        };
+        let event = winit::event::KeyEvent::synthetic(PhysicalKey::Code(code), logical, state);
         self.handle_window_event(
             event_loop,
             id,

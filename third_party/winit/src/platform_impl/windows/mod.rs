@@ -18,7 +18,7 @@ use crate::platform_impl::Fullscreen;
 
 use crate::event::DeviceId as RootDeviceId;
 use crate::icon::Icon;
-use crate::keyboard::Key;
+use crate::keyboard::{Key, NativeKey};
 use crate::platform::windows::{BackdropType, Color, CornerPreference};
 
 #[derive(Clone, Debug)]
@@ -95,6 +95,16 @@ pub type OsError = std::io::Error;
 pub struct KeyEventExtra {
     pub text_with_all_modifiers: Option<SmolStr>,
     pub key_without_modifiers: Key,
+}
+
+impl Default for KeyEventExtra {
+    /// The window has no extra data: what [`event::KeyEvent::synthetic`] makes up.
+    fn default() -> Self {
+        Self {
+            text_with_all_modifiers: None,
+            key_without_modifiers: Key::Unidentified(NativeKey::Unidentified),
+        }
+    }
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]

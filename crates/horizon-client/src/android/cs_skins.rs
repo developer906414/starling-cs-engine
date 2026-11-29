@@ -10,7 +10,9 @@
 //! Lives here rather than in horizon-android because the game's input path
 //! (`game/starling/host_input.rs`, `HostEvent::Skin`) applies it; `cs_bridge` writes it from the
 //! launch request and from `nativeHostSkin`.
-#![cfg(feature = "cs-host")]
+//!
+//! Not gated on `cs-host`: the game's input path compiles either way (`host_input.rs`), and the
+//! store is inert state until `cs_bridge` writes it.
 
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, PoisonError};

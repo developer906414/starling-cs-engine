@@ -7,7 +7,7 @@ use std::sync::Arc;
 use smol_str::SmolStr;
 
 use crate::dpi::{PhysicalPosition, PhysicalSize};
-use crate::keyboard::Key;
+use crate::keyboard::{Key, NativeKey};
 
 pub(crate) use self::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy, OwnedDisplayHandle};
 mod event_loop;
@@ -252,4 +252,14 @@ impl VideoModeHandle {
 pub struct KeyEventExtra {
     pub key_without_modifiers: Key,
     pub text_with_all_modifiers: Option<SmolStr>,
+}
+
+impl Default for KeyEventExtra {
+    /// The window has no extra data: what [`event::KeyEvent::synthetic`] makes up.
+    fn default() -> Self {
+        Self {
+            key_without_modifiers: Key::Unidentified(NativeKey::Unidentified),
+            text_with_all_modifiers: None,
+        }
+    }
 }
