@@ -173,15 +173,6 @@ impl Game<'_> {
         ])
     }
 
-    /// The pointer capture of the world view, reported to the host so its touch layer knows
-    /// whether it is looking around (captured) or pointing at a menu (a cursor). Called from
-    /// `pointer_capture.rs::capture`, after `self.captured` is set.
-    pub(super) fn note_host_grab(&self) {
-        if host_mode() {
-            horizon_client_render::android_runtime::host::host_set_grab(self.captured);
-        }
-    }
-
     /// The loading screen is up: the host's taps mean nothing yet, so they are thrown away
     /// rather than replayed onto the title screen's buttons when it appears.
     pub(super) fn host_discard_while_loading(&self) {

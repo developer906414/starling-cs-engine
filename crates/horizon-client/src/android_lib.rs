@@ -14,10 +14,16 @@ use winit::platform::android::activity::AndroidApp;
 
 /// CS Engine's identity and the profile's own skin/cape (feature `cs-host`). The skin/cape store
 /// is the game's own (`horizon_client::android::cs_skins`), since its input path applies it.
+///
+/// This crate's root is lived in by `horizon-android`'s cdylib, and a `mod` declared inside a file
+/// another crate owns is looked up beside *that* crate's manifest, not this file: the path is
+/// spelled out so both entry points find it.
 #[cfg(feature = "cs-host")]
+#[path = "../../horizon-android/src/cs_brand.rs"]
 pub mod cs_brand;
 /// CS Launcher's host mode: the launch request, the headless start and the JNI contract.
 #[cfg(feature = "cs-host")]
+#[path = "../../horizon-android/src/cs_bridge.rs"]
 pub mod cs_bridge;
 
 /// NativeActivity's entry point (the manifest's `android.app.func_name`): the game of this
