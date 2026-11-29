@@ -50,6 +50,8 @@ import android.security.keystore.KeyProperties;
 import android.system.ErrnoException;
 import android.system.Os;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
@@ -198,9 +200,54 @@ public class StarlingActivity extends NativeActivity {
         });
     }
 
+    /** CS Launcher hand-off: a one-shot request from the external launcher, read by Rust's
+     *  `ha_launcher::start` before the game thread starts. It names the instance folder to open,
+     *  so a CS Launcher profile lands in its own saves/worlds instead of the last local selection.
+     *  Extra arguments (renderer, render scale, resource path) are appended to horizon-args.txt,
+     *  the launcher's existing command-line channel. Unknown or malformed extras are ignored. */
+    private void applyCsLaunchRequest() {
+        Intent launch = getIntent();
+        if (launch == null) return;
+        String home = launch.getStringExtra("pro.cslauncher.csengine.GAME_HOME");
+        String extraArgs = launch.getStringExtra("pro.cslauncher.csengine.EXTRA_ARGS");
+        try {
+            if (home != null && !home.isEmpty()) {
+                org.json.JSONObject request = new org.json.JSONObject();
+                request.put("home", home);
+                FileOutputStream out = new FileOutputStream(new File(getFilesDir(), "csl-launch.json"));
+                try { out.write(request.toString().getBytes(StandardCharsets.UTF_8)); }
+                finally { out.close(); }
+            }
+            if (extraArgs != null && !extraArgs.isEmpty()) {
+                StringBuilder lines = new StringBuilder();
+                File argsFile = new File(getFilesDir(), "horizon-args.txt");
+                if (argsFile.isFile()) {
+                    java.io.FileInputStream in = new java.io.FileInputStream(argsFile);
+                    try {
+                        java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+                        byte[] chunk = new byte[4096];
+                        int n;
+                        while ((n = in.read(chunk)) > 0) buffer.write(chunk, 0, n);
+                        lines.append(new String(buffer.toByteArray(), StandardCharsets.UTF_8));
+                    } finally { in.close(); }
+                }
+                for (String line : extraArgs.split("\\n")) {
+                    String value = line.trim();
+                    if (!value.isEmpty() && lines.indexOf(value) < 0) lines.append('\n').append(value);
+                }
+                FileOutputStream out = new FileOutputStream(argsFile);
+                try { out.write(lines.toString().getBytes(StandardCharsets.UTF_8)); }
+                finally { out.close(); }
+            }
+        } catch (Exception e) {
+            android.util.Log.w("starling", "Ignoring a malformed CS Launcher request", e);
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         StartupRecovery.begin(this);
+        applyCsLaunchRequest();
         loadGame();
         // Before super.onCreate starts the game's thread, which reads it first thing.
         onStorage(sharedFolder(this));

@@ -284,6 +284,21 @@ pub enum Start {
 /// after its button, the game after Play (or a restart the game asked for), else the launcher
 /// unless the chosen instance opens directly.
 pub fn start(private: &Path, home: &Path) -> Start {
+    // CS Launcher hand-off: an external launcher wrote a one-shot request into our private files
+    // before NativeActivity started. It names the instance folder to open directly, so a CS
+    // Launcher profile still lands in its own world/saves instead of this app's last selection.
+    let request = private.join("csl-launch.json");
+    if let Ok(text) = std::fs::read_to_string(&request) {
+        let _ = std::fs::remove_file(&request);
+        if let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) {
+            if let Some(path) = value.get("home").and_then(|v| v.as_str()) {
+                let instance = std::path::PathBuf::from(path);
+                if instance.is_dir() {
+                    return Start::Game(instance);
+                }
+            }
+        }
+    }
     let open = std::fs::remove_file(private.join(OPEN)).is_ok();
     let play = private.join(PLAY).is_file();
     if open {
