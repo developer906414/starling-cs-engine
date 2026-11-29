@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-engine-${{ github.ref }}
@@ -87,3 +87,14 @@ jobs:
           path: artifacts/libhorizon_android.so
           if-no-files-found: error
           retention-days: 30
+
+      # CS Launcher downloads this asset with a pinned SHA-256 from tools/fetch_starling_engine.sh.
+      - name: Publish the engine asset
+        if: startsWith(github.ref, 'refs/tags/cs-engine-')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/libhorizon_android.so
+          name: Starling engine for CS Launcher
+          body: |
+            Built from this commit by `.github/workflows/build-engine.yml`.
+            Use `libhorizon_android.so` with the pinned SHA-256 in CS Launcher.
