@@ -80,6 +80,14 @@ jobs:
           grep -q ' android_main$' /tmp/starling_symbols.txt
           echo "entry points OK"
           sha256sum artifacts/libhorizon_android.so
+          {
+            echo "Built from commit ${GITHUB_SHA} by the build-engine workflow."
+            echo
+            echo 'SHA-256:'
+            echo '```'
+            sha256sum artifacts/libhorizon_android.so
+            echo '```'
+          } > artifacts/RELEASE.md
 
       - uses: actions/upload-artifact@v4
         with:
@@ -95,6 +103,4 @@ jobs:
         with:
           files: artifacts/libhorizon_android.so
           name: Starling engine for CS Launcher
-          body: |
-            Built from this commit by `.github/workflows/build-engine.yml`.
-            Use `libhorizon_android.so` with the pinned SHA-256 in CS Launcher.
+          body_path: artifacts/RELEASE.md
