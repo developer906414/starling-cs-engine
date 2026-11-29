@@ -27,6 +27,8 @@ from tools.ci.rust_changes import changed_paths  # noqa: E402
 HORIZON_CLIENT = [
     # The build script and the native hook tests read the hook targets' sources.
     "crates/horizon-client-render/src", "crates/horizon-world/src", "crates/horizon-items/src",
+    # The Android cdylib's own modules (cs_brand, cs_bridge), which android_lib.rs declares by path.
+    "crates/horizon-android/src",
     "crates/horizon-guest-stack/src/guest_stack_constants.rs", "crates/horizon-mod-wasm/tests/fixture/src",
     "docs/api/launch-reference.md", "docs/horizon-ctl-commands.md", "docs/modding/examples/src/worldgen.rs",
     "docs/parity/random-chance-seeded.jsonl", "packaging/android/bedrock-controls.json",
