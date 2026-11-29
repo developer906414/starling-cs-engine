@@ -1,11 +1,25 @@
-//! Horizon on Android (Starling): the cdylib's entry points.
+//! Horizon on Android (Starling and CS Engine): the cdylib's entry points.
 //!
-//! The crate root of horizon-android (crates/horizon-android/Cargo.toml). Android and the JVM look
-//! these up by name in the library, so they live here, in the library that is linked last; each
-//! one calls `horizon_client::android`, where the game's Android hooks and its start-up are.
+//! The crate root of horizon-android (crates/horizon-android/Cargo.toml). Android and the JVM
+//! look these up by name in the library, so they live here, in the library that is linked last;
+//! each one calls `horizon_client::android`, where the game's Android hooks and its start-up are.
+//!
+//! With the `cs-host` feature (**WP4b of CS_HOST_PORT_STARLING_PLAN.md**) the library belongs to
+//! CS Launcher instead: it keeps the name `libcs_engine.so`, exposes the 18
+//! `com.craftstudio.cslauncher.engine.horizon.HorizonNative` methods, and a `cs_launch` intent
+//! runs the game with none of Starling's screens (`cs_bridge.rs`).
 #![cfg(target_os = "android")]
 
 use winit::platform::android::activity::AndroidApp;
+
+/// CS Engine's identity and the profile's own skin/cape (feature `cs-host`).
+#[cfg(feature = "cs-host")]
+pub mod cs_brand;
+#[cfg(feature = "cs-host")]
+pub mod cs_skins;
+/// CS Launcher's host mode: the launch request, the headless start and the JNI contract.
+#[cfg(feature = "cs-host")]
+pub mod cs_bridge;
 
 /// NativeActivity's entry point (the manifest's `android.app.func_name`): the game of this
 /// library, or of the build with native mods StarlingActivity loaded in its place.
@@ -26,6 +40,13 @@ pub unsafe extern "C" fn starling_on_create(
 /// android-activity's entry point calls it on the game's thread.
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
+    // CS Launcher started us with a `cs_launch` extra: the game only, behind HorizonNative.
+    // Never returns; `cs_bridge::run` writes `cs-exit.json` and ends the process.
+    #[cfg(feature = "cs-host")]
+    if let Some(launch) = cs_bridge::launch_from_intent(&app) {
+        cs_bridge::run(app, launch);
+        return;
+    }
     horizon_client::android::main(app, install_platform, start);
 }
 
@@ -35,7 +56,7 @@ fn android_main(app: AndroidApp) {
 /// the render points. The phone starts the engine from here instead of through `main_with`, which
 /// loads native libraries next to an executable the phone does not have; without these the game
 /// stops at its first mod guard ("engine platform socket is not installed").
-fn install_platform() -> Result<(), String> {
+pub fn install_platform() -> Result<(), String> {
     horizon_engine_slots::install_seal(mod_points::__private::seal)
         .map_err(|error| format!("engine seal: {error}"))?;
     mod_platform::__private::initialize()
@@ -77,7 +98,7 @@ fn start(startup: horizon_client::entry::Startup) {
 /// The native mod libraries of [`NATIVE_LIBRARIES`], checked and opened, with their packages. Each
 /// was built for this exact game build (its `horizon_native_build`). A folder that does not check
 /// out is left out with a line in logcat, and the game starts without those mods.
-fn native_libraries() -> (
+pub fn native_libraries() -> (
     Vec<mod_platform::ModEntry>,
     Vec<horizon_mod_host::SlotListener>,
     horizon_mod_package::runtime::Runtime,

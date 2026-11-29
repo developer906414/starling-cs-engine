@@ -2451,6 +2451,13 @@ impl Game<'_> {
     /// What a key of the on-screen keyboard does: the same as a typed key in
     /// the field that has focus.
     pub(in crate::game) fn pad_osk_output(&mut self, out: osk::Output) {
+        // CS Launcher shows its own keyboard, and forwards typed characters as text while a
+        // field has the focus (`nativeHostPoll` bits 1 and 32). A no-op for Starling.
+        #[cfg(target_os = "android")]
+        if crate::android::host_mode() {
+            crate::android::host_keyboard(self.pad.menu.osk.is_some());
+            crate::android::host_text_field(self.pad.menu.osk.is_some());
+        }
         use osk::Output;
         let (key, text) = match &out {
             Output::Text(t) => (None, Some(t.as_str())),

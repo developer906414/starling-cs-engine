@@ -11,6 +11,12 @@
 //! Pure state over [`android_gamepad`](crate::android_gamepad) and
 //! [`keypad`](crate::keypad): nothing here talks to the OS, so it builds and is
 //! tested on every platform; only the Android build feeds it.
+// CS Launcher's host input: the queue its overlay fills through `HorizonNative.nativeHost*`
+// and the game drains once per frame (CS_HOST_PORT_STARLING_PLAN.md, WP5).
+pub mod host;
+#[cfg(feature = "cs-host")]
+pub use host::configure_host;
+
 use crate::android_gamepad::{Devices, InputMode, Selection};
 use crate::gamepad::PadState;
 use crate::keypad::{Keypad, Settings};

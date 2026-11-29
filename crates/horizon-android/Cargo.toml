@@ -11,6 +11,15 @@ publish = false
 crate-type = ["cdylib"]
 # The entry points Android and the JVM look up by name (android_main, starling_on_create, the
 # Java native methods); the game and its Android hooks are horizon-client's (src/android.rs).
+#
+# CS Engine (`--features cs-host`) ships the same code under the name CS Launcher loads:
+# `libcs_engine.so`. Cargo has one `name` per [lib] whatever the features, so the build renames
+# the artifact instead of asking for a second link of an 1.2M-line crate:
+#     packaging/android/build_apk.py --cs-host    (WP4a)
+#     CI:      .github/workflows/build-engine.yml, job `cs_host`
+# `System.loadLibrary("cs_engine")` resolves by the file's name in nativeLibraryDir, so renaming
+# is enough and no soname or DT_NEEDED entry changes.
+name = "horizon_android"
 path = "../horizon-client/src/android_lib.rs"
 
 # Everything is Android-only: on other targets the library is empty.
@@ -31,10 +40,24 @@ jni = "0.21.1"
 horizon-mod-host = { path = "../horizon-mod-host", default-features = false }
 # The packages of the native mod libraries the phone loads (android_lib.rs `native_libraries`).
 horizon-mod-package = { path = "../horizon-mod-package" }
+# --- cs-host only (CS Engine) -------------------------------------------------------------
+# `cs_launch`, `cs-exit.json` and the host-input natives' arguments: serde, as the old bridge had.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# `HorizonNative.nativeVersion()` and `cs-exit.json` name the Minecraft version the engine plays.
+horizon-core = { path = "../horizon-core" }
+# `nativeHost*` queue events in the renderer's Android runtime, and `cs_skins` reads the graphics
+# file the host's render scale goes into.
+horizon-client-render = { path = "../horizon-client-render" }
 
 [features]
 default = ["audio"]
 audio = ["horizon-client/audio"]
+# CS Launcher host: a `cs_launch` intent runs the game headless behind HorizonNative's 18 JNI
+# methods (cs_bridge.rs), with none of Starling's own screens, accounts, downloads or controls.
+# Also turns on the engine-side gates in horizon-client and the host queue in the renderer.
+# Off by default, so a normal Starling build is untouched.
+cs-host = ["horizon-client/cs-host", "horizon-client-render/cs-host"]
 
 [lints]
 workspace = true

@@ -21,6 +21,58 @@ static ARGS: OnceLock<Vec<String>> = OnceLock::new();
 /// Shared storage's Starling folder, when the player allowed the app to use it.
 static SHARED_FOLDER: OnceLock<PathBuf> = OnceLock::new();
 
+/// CS Launcher hosts this build (`cs-host`): there is no StarlingActivity, so every call into the
+/// activity must be skipped rather than thrown (`cs_bridge::run` sets this before anything else
+/// runs), and the platform hooks Starling needs are replaced by [`cs_platform_hooks`].
+static HOST_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// CS Engine: the game is hosted by CS Launcher, whose activity has none of StarlingActivity's
+/// methods.
+pub fn set_host_mode() {
+    HOST_MODE.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether the host owns the activity, the keyboard, the clipboard and the touch overlay.
+pub fn host_mode() -> bool {
+    HOST_MODE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The platform hooks a CS run gets: everything Starling does through StarlingActivity is either
+/// the engine's own or nothing at all. A link opens in nothing (CS shows its own browser), a
+/// folder is not opened, there is no picker, and the Keystore is unavailable until CS ships
+/// `sealSecret`/`openSecret`; the engine then keeps its files unsealed rather than crashing.
+pub fn cs_platform_hooks() -> crate::platform::Hooks {
+    crate::platform::Hooks {
+        open_folder: |_| false,
+        pick_file: || false,
+        clipboard_get: || None,
+        clipboard_set: |_| false,
+        open_link: |_| false,
+        seal: |_| None,
+        open: |_| None,
+        // The native mods' libraries are the app's own: unchanged under CS.
+        library_dir,
+        asset,
+        keep_working: |_, _, _| {},
+    }
+}
+
+/// The world view took or let go of the pointer: CS Launcher's touch layer turns the view while
+/// it is captured and shows a cursor while it is not (`nativeHostPoll` bit 0).
+pub fn host_grab_changed(captured: bool) {
+    horizon_client_render::android_runtime::host::host_set_grab(captured);
+}
+
+/// Tell the host whether a text keyboard is wanted (CS shows its own).
+pub fn host_keyboard(wanted: bool) {
+    horizon_client_render::android_runtime::host::host_set_keyboard(wanted);
+}
+
+/// Tell the host that a text field has the focus (it forwards characters as text meanwhile).
+pub fn host_text_field(focused: bool) {
+    horizon_client_render::android_runtime::host::host_set_text_field(focused);
+}
+
 /// `StarlingActivity.onStorage`, called on the UI thread before the game's thread starts.
 pub fn set_shared_folder(folder: PathBuf) {
     let _ = SHARED_FOLDER.set(folder);
@@ -96,6 +148,11 @@ pub unsafe fn on_create(
 pub(crate) fn with_activity<R>(
     f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> jni::errors::Result<R>,
 ) -> Option<R> {
+    // CS Launcher's activity has none of StarlingActivity's methods: skip the call (and the
+    // exception it would throw) instead of logging one per frame.
+    if host_mode() {
+        return None;
+    }
     let app = APP.get()?;
     // SAFETY: the VM and the activity are NativeActivity's, alive as long as the process; the
     // activity is a global reference, which this neither deletes nor keeps.
@@ -1041,6 +1098,11 @@ mod input {
 
     fn motion_input(motion: &MotionEvent<'_>) -> Option<InputStatus> {
         let source: u32 = motion.source().into();
+        // A host run's touches are CS Launcher's business: its overlay sits above the game, so a
+        // touch that reaches the engine was not meant for it (the old engine's contract).
+        if super::host_mode() && source & (SOURCE_MOUSE | SOURCE_MOUSE_RELATIVE) == 0 {
+            return Some(InputStatus::Handled);
+        }
         if pad::joystick(source) {
             if motion.pointer_count() > 0 {
                 let pointer = motion.pointer_at_index(0);
@@ -1229,6 +1291,13 @@ pub fn android_app() -> AndroidApp {
 /// The command line the desktop binary would get, without the program name.
 pub fn args() -> Vec<String> {
     ARGS.get().cloned().unwrap_or_default()
+}
+
+/// The command line of a process `android::main` did not start (CS Launcher's host mode,
+/// `cs_bridge::run`): `entry::prepare` reads [`args`], so a host hands its own here before the
+/// engine starts. A second call is ignored, as with the process's own arguments.
+pub fn set_args(args: Vec<String>) {
+    let _ = ARGS.set(args);
 }
 
 /// The game's command line and environment: `--resources` in the game folder, then

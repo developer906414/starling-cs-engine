@@ -385,6 +385,10 @@ impl Game<'_> {
             self.captured = self.capture_mode.is_some();
             window.set_cursor_visible(!self.captured);
         }
+        // CS Launcher's touch layer: captured = turn the view, not captured = a cursor in the
+        // menus (`nativeHostPoll` bit 0). A no-op unless the host drives input.
+        #[cfg(target_os = "android")]
+        crate::android::host_grab_changed(self.captured);
     }
     /// `GuiGraphicsExtractor.applyCursor` -> `Window.selectCursor` at the end
     /// of a frame: the cursor the frame's widgets asked for, set on the window

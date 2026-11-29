@@ -75,6 +75,9 @@ impl Game<'_> {
         if crate::android::keyboard_used() {
             self.input_used(InputMode::KeyboardMouse);
         }
+        // CS Launcher's overlay drives the game: its events first, in the order they happened,
+        // then the mouse's own (a host run ignores the window's touches, android.rs's hook).
+        self.android_host_input(event_loop);
         let events = crate::android::take_mouse_events();
         if events.is_empty() {
             return;

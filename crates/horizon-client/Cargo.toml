@@ -141,6 +141,9 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 wgpu = { version = "30.0.1", default-features = false, features = ["gles"] }
 
 [features]
+# CS Launcher host mode (cs-host in horizon-android): the activity calls are gated off
+# (`android::with_activity`), and the host input frame hook is compiled in.
+cs-host = []
 # Source retention only: not compiled/tested on the fork; incompatible with typed residency.
 # Do not enable (including via --all-features); integration is tracked in #3491.
 upstream-parallel-mobs = []
