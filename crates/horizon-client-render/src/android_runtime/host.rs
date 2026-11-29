@@ -414,6 +414,13 @@ pub fn overlay_dir() -> Option<&'static std::path::Path> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The queue is one process-wide `static`, so the tests in this file take turns: they
+    /// clear and fill it, and a test running beside another would see its events.
+    static TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn turn() -> std::sync::MutexGuard<'static, ()> {
+        TESTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
 
     fn clear() {
         host_take();
@@ -426,6 +433,7 @@ mod tests {
 
     #[test]
     fn look_and_cursor_coalesce_into_one_event() {
+        let _turn = turn();
         clear();
         host_push(HostEvent::Look { dx: 1.0, dy: 2.0 });
         host_push(HostEvent::Look { dx: 3.0, dy: 4.0 });
@@ -442,6 +450,7 @@ mod tests {
 
     #[test]
     fn a_stale_click_is_dropped_but_a_key_is_kept() {
+        let _turn = turn();
         clear();
         host_push(HostEvent::Button {
             button: 0,
@@ -466,6 +475,7 @@ mod tests {
 
     #[test]
     fn discarding_input_keeps_only_the_skin() {
+        let _turn = turn();
         clear();
         host_push(HostEvent::Skin {
             skin: "/tmp/skin.png".into(),
@@ -486,6 +496,7 @@ mod tests {
 
     #[test]
     fn release_all_turns_into_one_release_per_held_key_and_button() {
+        let _turn = turn();
         clear();
         host_push(HostEvent::Key {
             token: "key.keyboard.w".into(),
@@ -525,6 +536,7 @@ mod tests {
 
     #[test]
     fn poll_bits_report_and_consume_the_requests() {
+        let _turn = turn();
         clear();
         host_request_skin();
         host_request_mic();
@@ -538,6 +550,7 @@ mod tests {
 
     #[test]
     fn the_mic_keeps_at_most_a_second() {
+        let _turn = turn();
         host_mic_want(true);
         host_mic_push(&vec![100i16; 20_000]);
         assert_eq!(host_mic_take().len(), 16_000);
