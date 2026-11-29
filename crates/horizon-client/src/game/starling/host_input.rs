@@ -17,7 +17,7 @@ use super::{event_loop::EventLoopCtl, *};
 use horizon_client::keybinds;
 use horizon_client::osk::Output as OskOutput;
 use horizon_client_render::android_runtime::host::{
-    HostEvent, host_discard_input, host_hotbar, host_mode, host_note_processed, host_take,
+    HostEvent, host_hotbar, host_mode, host_note_processed, host_take,
 };
 use mod_api::KeyAction as ModKeyAction;
 use winit::event::{DeviceId, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
@@ -173,13 +173,6 @@ impl Game<'_> {
         ])
     }
 
-    /// The loading screen is up: the host's taps mean nothing yet, so they are thrown away
-    /// rather than replayed onto the title screen's buttons when it appears.
-    pub(super) fn host_discard_while_loading(&self) {
-        if host_mode() {
-            host_discard_input();
-        }
-    }
 }
 
 fn host_state(down: bool) -> ElementState {
