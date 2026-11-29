@@ -16,6 +16,14 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use winit::platform::android::activity::AndroidApp;
 
+/// CS Launcher's engine home: `ha_launcher::backend`'s data folder (the account's files and the
+/// catalog read it). `ha_launcher` is `pub(crate)`, so a host outside this crate reaches it
+/// through here rather than through `backend::initialize`.
+#[cfg(feature = "cs-host")]
+pub fn set_launcher_home(home: std::path::PathBuf) {
+    crate::ha_launcher::backend::initialize(home);
+}
+
 /// The CS profile's own skin and cape (`nativeHostSkin`, `cs_launch`'s `skin`/`skin_model`/`cape`).
 /// Not gated on `cs-host`: `game/starling/host_input.rs` applies it and is compiled either way
 /// (a `host_mode()` read is cheap and always false without the feature).

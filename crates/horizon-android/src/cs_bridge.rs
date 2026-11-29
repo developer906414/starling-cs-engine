@@ -290,7 +290,7 @@ pub fn run(app: AndroidApp, launch: Launch) {
         horizon_client_render::android_runtime::host::configure_host(true);
         // CS's activity owns the clipboard: the engine's own (a text field in chat, a sign)
         // uses an empty one until the host forwards text through `nativeHostText`.
-        horizon_client_input::clipboard::set_platform((|| None, |_| false));
+        horizon_client::clipboard::set_platform((|| None, |_| false));
     }
 
     // 4. Ready? The contract's only installed signal is `nativeReady`; refuse early and say so.
@@ -328,7 +328,7 @@ pub fn run(app: AndroidApp, launch: Launch) {
     //    the file directly below.
     horizon_client::platform::set(horizon_client::android::cs_platform_hooks());
     let _ = &app;
-    horizon_client::ha_launcher::backend::initialize(home.clone());
+    horizon_client::android::set_launcher_home(home.clone());
     if let Err(error) = horizon_client::diagnostics::initialize(
         &private,
         serde_json::json!({ "host": "cs-launcher", "profile": launch.game_home }),
@@ -373,7 +373,7 @@ pub fn run(app: AndroidApp, launch: Launch) {
     unsafe { _exit(0) }
 }
 
-extern "C" {
+unsafe extern "C" {
     fn _exit(code: i32) -> !;
 }
 
@@ -516,20 +516,37 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
         result
     };
 
-    // Starling prepares the game in two phases on its own threads; this loop only follows them
-    // and reports. `preparer` publishes its stage in a global, `accounts` its file download.
-    horizon_client::accounts::download_files();
+    // Starling prepares the game in two phases on its own threads, and this one loop follows
+    // them: the official files (`accounts`: they need the profile's sign-in, so the launcher
+    // starts the download after `nativeInstall` too, and a second call picks up where that left
+    // off), then `preparer` over them.
+    if !matches!(
+        horizon_client::accounts::files(),
+        horizon_client::accounts::Files::Checking
+            | horizon_client::accounts::Files::Downloading(_)
+            | horizon_client::accounts::Files::Ready
+    ) {
+        horizon_client::accounts::download_files();
+    }
     let started = std::time::Instant::now();
     let mut last = (String::new(), 0u64, 0u64);
     let mut last_report = std::time::Instant::now();
+    let mut preparing = false;
     loop {
         if cancelled(&mut env) {
             horizon_client::accounts::cancel_download();
-            horizon_client::preparer::cancel();
             // The contract's error text, exactly.
             return jstring_result(&mut env, Some("Installation cancelled".into()));
         }
         let (stage, done, total) = install_progress();
+        // The files are down: hand them to the preparer, once, as Starling's setup screen does.
+        if !preparing
+            && stage == UNPACKING
+            && horizon_client::accounts::files() == horizon_client::accounts::Files::Ready
+        {
+            preparing = true;
+            horizon_client::preparer::start(home.join("resources"));
+        }
         if stage != last.0 || done != last.1 || total != last.2 {
             last = (stage.clone(), done, total);
             last_report = std::time::Instant::now();
