@@ -4,8 +4,12 @@
 //! Starling's account skins are per account (`accounts::{player_skin, reflect_cape}`,
 //! `ha_launcher::skins`); a CS profile is not an account, so this is a small overlay of its own,
 //! checked after the account's. Wired into the skin lookup in a later step
-//! (`crate::android::host_skins::current`); what is here is the storage + validation, which is
+//! (`crate::android::cs_skins::current`); what is here is the storage + validation, which is
 //! what both entry points need.
+//!
+//! Lives here rather than in horizon-android because the game's input path
+//! (`game/starling/host_input.rs`, `HostEvent::Skin`) applies it; `cs_bridge` writes it from the
+//! launch request and from `nativeHostSkin`.
 #![cfg(feature = "cs-host")]
 
 use std::path::{Path, PathBuf};

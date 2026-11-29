@@ -12,11 +12,10 @@
 
 use winit::platform::android::activity::AndroidApp;
 
-/// CS Engine's identity and the profile's own skin/cape (feature `cs-host`).
+/// CS Engine's identity and the profile's own skin/cape (feature `cs-host`). The skin/cape store
+/// is the game's own (`horizon_client::android::cs_skins`), since its input path applies it.
 #[cfg(feature = "cs-host")]
 pub mod cs_brand;
-#[cfg(feature = "cs-host")]
-pub mod cs_skins;
 /// CS Launcher's host mode: the launch request, the headless start and the JNI contract.
 #[cfg(feature = "cs-host")]
 pub mod cs_bridge;

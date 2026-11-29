@@ -304,7 +304,7 @@ pub fn run(app: AndroidApp, launch: Launch) {
     }
 
     // 5. The skin the profile chose, the session, the name, the server, the extra arguments.
-    crate::cs_skins::apply(&launch.skin, &launch.skin_model, &launch.cape);
+    horizon_client::android::cs_skins::apply(&launch.skin, &launch.skin_model, &launch.cape);
     if let Err(error) = stage_engine_data(&launch.engine_data, &home) {
         log::error!("Cannot stage engine data: {error}");
     }

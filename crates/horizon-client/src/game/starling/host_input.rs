@@ -11,13 +11,15 @@
 // and the Horizon contributors). The mapping is contract: the host sends key tokens by
 // Minecraft's own names (`key.keyboard.w`), look as relative pixels and cursor as window pixels,
 // so a finger on its D-pad moves the player exactly as the engine's own controls would.
-use crate::game::runtime::{event_loop::EventLoopCtl, input_trace::InputOrigin};
-use super::*;
-use horizon_client::android_control_keyboard::Output as OskOutput;
+use super::input_trace::InputOrigin;
+use super::window_handler::key_without_modifiers;
+use super::{event_loop::EventLoopCtl, *};
 use horizon_client::keybinds;
+use horizon_client::osk::Output as OskOutput;
 use horizon_client_render::android_runtime::host::{
     HostEvent, host_discard_input, host_hotbar, host_mode, host_note_processed, host_take,
 };
+use mod_api::KeyAction as ModKeyAction;
 use winit::event::{DeviceId, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::keyboard::{Key, NamedKey, PhysicalKey};
 
@@ -32,7 +34,7 @@ impl Game<'_> {
         if events.is_empty() {
             return;
         }
-        let Some(id) = self.window.as_ref().map(winit::window::Window::id) else {
+        let Some(id) = self.window.as_ref().map(|window| window.id()) else {
             return;
         };
         let device_id = DeviceId::dummy();
@@ -62,7 +64,7 @@ impl Game<'_> {
                     // A left click on a card drawn for fingers is a finger where the pointer is
                     // (Starling's own rule, `input_mode.rs::card_click`); the host's clicks go
                     // the same way, or a launcher button would press a card behind it.
-                    if button == MouseButton::Left && self.card_click(down) {
+                    if button == MouseButton::Left && self.host_card_click(down) {
                         continue;
                     }
                     self.handle_window_event(
@@ -98,7 +100,7 @@ impl Game<'_> {
                     }
                 }
                 HostEvent::Skin { skin, model, cape } => {
-                    crate::android::host_skins::apply(&skin, &model, &cape);
+                    crate::android::cs_skins::apply(&skin, &model, &cape);
                 }
             }
         }
@@ -123,21 +125,43 @@ impl Game<'_> {
         };
         let state = host_state(down);
         let logical = host_logical_key(code);
-        let event = winit::event::KeyEvent::synthetic(PhysicalKey::Code(code), logical, state);
+        let event = winit::event::KeyEvent {
+            physical_key: PhysicalKey::Code(code),
+            logical_key: logical,
+            text: None,
+            location: winit::keyboard::KeyLocation::Standard,
+            state,
+            repeat: false,
+        };
         self.handle_window_event(
             event_loop,
             id,
             WindowEvent::KeyboardInput {
                 device_id: DeviceId::dummy(),
-                event,
+                event: event.clone(),
                 is_synthetic: false,
             },
             InputOrigin::User,
         );
-        // TODO(cs-host): the native mods' key hook (`Game::key_input`) takes modifiers as GLFW
-        // bits through `game/interface/key_codes.rs::glfw_modifiers`, which is `pub(super)` to
-        // `game::interface`; expose it (`pub(crate)`) and call it here. The game's own keybinds
-        // and screens do not need it, so the contract works without it.
+        // Then the same two calls `window_handler.rs::window_event` makes for a real key, so the
+        // mods' key hooks hear the host's keys too (the host's overlay has no modifier keys of
+        // its own: `nativeHostKey` carries none).
+        let name = match event.physical_key {
+            PhysicalKey::Code(code) => keybinds::key_name(code),
+            PhysicalKey::Unidentified(_) => None,
+        };
+        let layout_key =
+            keybinds::layout_key_name(event.physical_key, &key_without_modifiers(&event));
+        let raw_code = keybinds::raw_key_code(event.physical_key);
+        let action = match (event.state, event.repeat) {
+            (ElementState::Released, _) => ModKeyAction::Release,
+            (_, false) => ModKeyAction::Press,
+            (_, true) => ModKeyAction::Repeat,
+        };
+        self.with_user_input(true, |game| {
+            game.key_input(name, layout_key, raw_code, action, 0);
+            game.native_input_key_old(&event, 0);
+        });
     }
 
     /// The hotbar slot a host tap at `(x, y)` window pixels means: the rect the game published
@@ -198,7 +222,7 @@ fn host_button(button: u8) -> MouseButton {
 /// `window_handler.rs` falls back to; everything else stays `Unidentified` because the engine's
 /// keybinds read `physical_key` and text fields are driven by `nativeHostText`.
 fn host_logical_key(code: winit::keyboard::KeyCode) -> Key {
-    use winit::keyboard::KeyCode;
+    use winit::keyboard::{KeyCode, NativeKey};
     Key::Named(match code {
         KeyCode::Space => NamedKey::Space,
         KeyCode::Enter => NamedKey::Enter,
@@ -213,6 +237,8 @@ fn host_logical_key(code: winit::keyboard::KeyCode) -> Key {
         KeyCode::ShiftLeft | KeyCode::ShiftRight => NamedKey::Shift,
         KeyCode::ControlLeft | KeyCode::ControlRight => NamedKey::Control,
         KeyCode::AltLeft | KeyCode::AltRight => NamedKey::Alt,
-        _ => NamedKey::Unidentified,
+        // No named key stands for the rest (`KeyCode` has no `NamedKey` of its own): the game's
+        // keybinds read `physical_key`, and the mods' hooks get the code's own name instead.
+        _ => return Key::Unidentified(NativeKey::Unidentified),
     })
 }
