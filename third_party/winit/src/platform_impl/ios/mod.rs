@@ -42,6 +42,13 @@ pub(crate) const DEVICE_ID: RootDeviceId = RootDeviceId(DeviceId);
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct KeyEventExtra {}
 
+impl Default for KeyEventExtra {
+    /// The window has no extra data: what `event::KeyEvent::synthetic` makes up.
+    fn default() -> Self {
+        Self {}
+    }
+}
+
 #[derive(Debug)]
 pub enum OsError {}
 
