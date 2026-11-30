@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   build_so:
+    # CS Launcher only needs the cs-host .so; skip the standalone Starling engine/APK builds.
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:

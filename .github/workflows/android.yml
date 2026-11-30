@@ -45,6 +45,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   apk:
+    # CS Launcher only needs the cs-host .so; skip the standalone Starling engine/APK builds.
+    if: false
     strategy:
       fail-fast: false
       matrix:
