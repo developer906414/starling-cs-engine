@@ -526,8 +526,10 @@ fn headless_asset(name: &str) -> Option<Vec<u8>> {
         let mut out = Vec::new();
         loop {
             let buf = env.byte_array_from_slice(&[0u8; 8192]).ok()?;
+            // Borrow the array for JValue; `into()` would move it and we still need it below.
+            let array = unsafe { JObject::from_raw(buf.as_raw()) };
             let read = env
-                .call_method(&stream, "read", "([B)I", &[JValue::Object(&buf.into())])
+                .call_method(&stream, "read", "([B)I", &[JValue::Object(&array)])
                 .ok()?
                 .i()
                 .ok()?;
