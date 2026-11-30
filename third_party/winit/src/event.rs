@@ -655,6 +655,28 @@ pub struct KeyEvent {
     pub(crate) platform_specific: platform_impl::KeyEventExtra,
 }
 
+impl KeyEvent {
+    /// A key event the application makes up rather than the window (a virtual keyboard, a
+    /// controller's typed text, CS Launcher's `nativeHostKey`): every field the window would
+    /// fill, with no platform extra. `repeat` is false and `text` is `None`, as a key the
+    /// window did not compose.
+    pub fn synthetic(
+        physical_key: keyboard::PhysicalKey,
+        logical_key: keyboard::Key,
+        state: ElementState,
+    ) -> Self {
+        Self {
+            physical_key,
+            logical_key,
+            text: None,
+            location: keyboard::KeyLocation::Standard,
+            state,
+            repeat: false,
+            platform_specific: platform_impl::KeyEventExtra::default(),
+        }
+    }
+}
+
 /// Describes keyboard modifiers event.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Modifiers {

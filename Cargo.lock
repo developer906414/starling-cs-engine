@@ -1778,6 +1778,8 @@ name = "horizon-android"
 version = "0.1.0"
 dependencies = [
  "horizon-client",
+ "horizon-client-render",
+ "horizon-core",
  "horizon-engine-slots",
  "horizon-mod-api",
  "horizon-mod-host",
@@ -1785,6 +1787,8 @@ dependencies = [
  "horizon-mod-points",
  "horizon-mod-render",
  "jni 0.21.1",
+ "serde",
+ "serde_json",
  "winit",
 ]
 

@@ -20,6 +20,16 @@ pub struct KeyEventExtra {
     pub key_without_modifiers: Key,
 }
 
+impl Default for KeyEventExtra {
+    /// The window has no extra data: what [`KeyEvent::synthetic`] makes up.
+    fn default() -> Self {
+        Self {
+            text_with_all_modifiers: None,
+            key_without_modifiers: Key::Unidentified(NativeKey::Unidentified),
+        }
+    }
+}
+
 /// Ignores ALL modifiers.
 pub fn get_modifierless_char(scancode: u16) -> Key {
     let mut string = [0; 16];

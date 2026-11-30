@@ -75,6 +75,9 @@ impl Game<'_> {
         if crate::android::keyboard_used() {
             self.input_used(InputMode::KeyboardMouse);
         }
+        // CS Launcher's overlay drives the game: its events first, in the order they happened,
+        // then the mouse's own (a host run ignores the window's touches, android.rs's hook).
+        self.android_host_input(event_loop);
         let events = crate::android::take_mouse_events();
         if events.is_empty() {
             return;
@@ -125,6 +128,13 @@ impl Game<'_> {
     /// Horizon Android's offer, an update, the native builds, the mod catalog): those read only
     /// fingers, so with a mouse their buttons could not be pressed. The button goes to them as a
     /// finger where the pointer is; true when one took it.
+    /// CS Launcher's left click, as a finger where the pointer is: the host's overlay may draw a
+    /// button over a card that reads only fingers (`host_input.rs`).
+    #[cfg(target_os = "android")]
+    pub(super) fn host_card_click(&mut self, down: bool) -> bool {
+        self.card_click(down)
+    }
+
     #[cfg(target_os = "android")]
     fn card_click(&mut self, down: bool) -> bool {
         let at = *POINTER.lock().unwrap_or_else(|e| e.into_inner());

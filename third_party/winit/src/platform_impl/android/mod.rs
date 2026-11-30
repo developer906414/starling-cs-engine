@@ -140,6 +140,13 @@ impl RedrawRequester {
 #[derive(Debug, Clone, Eq, PartialEq, Hash)]
 pub struct KeyEventExtra {}
 
+impl Default for KeyEventExtra {
+    /// The window has no extra data: what `event::KeyEvent::synthetic` makes up.
+    fn default() -> Self {
+        Self {}
+    }
+}
+
 pub struct EventLoop<T: 'static> {
     pub(crate) android_app: AndroidApp,
     window_target: event_loop::ActiveEventLoop,

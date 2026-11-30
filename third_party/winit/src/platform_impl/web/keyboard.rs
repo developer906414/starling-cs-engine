@@ -5,6 +5,13 @@ use crate::keyboard::{Key, KeyCode, NamedKey, NativeKey, NativeKeyCode, Physical
 #[derive(Debug, Clone, Eq, PartialEq, Hash)]
 pub(crate) struct KeyEventExtra;
 
+impl Default for KeyEventExtra {
+    /// The window has no extra data: what `event::KeyEvent::synthetic` makes up.
+    fn default() -> Self {
+        Self {}
+    }
+}
+
 impl Key {
     pub(crate) fn from_key_attribute_value(kav: &str) -> Self {
         Key::Named(match kav {

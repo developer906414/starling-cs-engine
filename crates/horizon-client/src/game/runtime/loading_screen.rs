@@ -367,6 +367,12 @@ impl Loading {
         if self.menu_touch_editor_event(&event) {
             return;
         }
+        // A host's taps made while the game loads are not for the title screen that follows
+        // (the old engine's 400 ms stale-click rule, from the other side).
+        #[cfg(target_os = "android")]
+        if horizon_client_render::android_runtime::host::host_mode() {
+            horizon_client_render::android_runtime::host::host_discard_input();
+        }
         if let WindowEvent::Touch(touch) = &event
             && self.credits_touch(touch)
         {
