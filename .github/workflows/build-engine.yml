@@ -185,6 +185,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
-            artifacts/libcs_engine.so artifacts/engine-data.zip artifacts/BUILD.json \
-            artifacts/LICENSE.txt artifacts/THIRD_PARTY_NOTICES.md artifacts/SHA256SUMS.txt
+          files=(artifacts/libcs_engine.so artifacts/engine-data.zip artifacts/BUILD.json \
+            artifacts/LICENSE.txt artifacts/THIRD_PARTY_NOTICES.md artifacts/SHA256SUMS.txt)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" "${files[@]}"
+          fi
