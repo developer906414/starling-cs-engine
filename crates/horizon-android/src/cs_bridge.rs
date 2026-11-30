@@ -479,12 +479,23 @@ fn headless_library_dir() -> Option<PathBuf> {
     with_headless_env(|env| {
         let context = HEADLESS_CONTEXT.get()?.as_obj();
         let info = env
-            .call_method(context, "getApplicationInfo", "()Landroid/content/pm/ApplicationInfo;", &[])
+            .call_method(
+                context,
+                "getApplicationInfo",
+                "()Landroid/content/pm/ApplicationInfo;",
+                &[],
+            )
             .ok()?
             .l()
             .ok()?;
-        let dir = env.get_field(&info, "nativeLibraryDir", "Ljava/lang/String;").ok()?.l().ok()?;
-        Some(PathBuf::from(String::from(env.get_string(&dir.into()).ok()?)))
+        let dir = env
+            .get_field(&info, "nativeLibraryDir", "Ljava/lang/String;")
+            .ok()?
+            .l()
+            .ok()?;
+        Some(PathBuf::from(String::from(
+            env.get_string(&dir.into()).ok()?,
+        )))
     })
 }
 
@@ -492,7 +503,12 @@ fn headless_asset(name: &str) -> Option<Vec<u8>> {
     with_headless_env(|env| {
         let context = HEADLESS_CONTEXT.get()?.as_obj();
         let assets = env
-            .call_method(context, "getAssets", "()Landroid/content/res/AssetManager;", &[])
+            .call_method(
+                context,
+                "getAssets",
+                "()Landroid/content/res/AssetManager;",
+                &[],
+            )
             .ok()?
             .l()
             .ok()?;
