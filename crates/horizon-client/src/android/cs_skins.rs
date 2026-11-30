@@ -65,11 +65,11 @@ pub fn apply(skin: &str, model: &str, cape: &str) {
         "classic".to_owned()
     };
     *state = (
+        Choice { path: skin, model },
         Choice {
-            path: skin,
-            model,
+            path: cape,
+            model: String::new(),
         },
-        Choice { path: cape, model: String::new() },
     );
 }
 

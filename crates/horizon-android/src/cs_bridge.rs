@@ -360,9 +360,7 @@ pub fn run(app: AndroidApp, launch: Launch) {
                 .downcast_ref::<String>()
                 .cloned()
                 .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_owned()))
-                .or_else(|| {
-                    std::fs::read_to_string(home.join("android-error.txt")).ok()
-                })
+                .or_else(|| std::fs::read_to_string(home.join("android-error.txt")).ok())
                 .unwrap_or_else(|| "the engine stopped".into());
             write_exit(&home, Some(&message));
         }
@@ -453,7 +451,9 @@ fn jstring_result(env: &mut JNIEnv<'_>, text: Option<String>) -> jstring {
 /// `Unpacking verified files` → `Preparing worlds and registries` →
 /// `Downloading touch controls` → `Finishing installation`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeInstall<'l>(
+pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeInstall<
+    'l,
+>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
     home: JString<'l>,
@@ -467,9 +467,13 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
     if home.as_os_str().is_empty() || cache.as_os_str().is_empty() {
         return jstring_result(&mut env, Some("home and cache are required".into()));
     }
-    if let Err(error) = std::fs::create_dir_all(&home).and_then(|()| std::fs::create_dir_all(&cache))
+    if let Err(error) =
+        std::fs::create_dir_all(&home).and_then(|()| std::fs::create_dir_all(&cache))
     {
-        return jstring_result(&mut env, Some(format!("Cannot create engine folders: {error}")));
+        return jstring_result(
+            &mut env,
+            Some(format!("Cannot create engine folders: {error}")),
+        );
     }
     if let Err(error) = stage_engine_data(&engine_data, &home) {
         return jstring_result(&mut env, Some(format!("Cannot stage engine data: {error}")));
@@ -588,11 +592,9 @@ fn install_progress() -> (String, u64, u64) {
         Stage::Idle => match accounts::files() {
             Files::Missing => (CHECKING.into(), 0, 0),
             Files::Checking => (CHECKING.into(), 0, 0),
-            Files::Downloading(progress) => (
-                DOWNLOADING.into(),
-                progress.bytes,
-                progress.bytes_total,
-            ),
+            Files::Downloading(progress) => {
+                (DOWNLOADING.into(), progress.bytes, progress.bytes_total)
+            }
             Files::Ready => (UNPACKING.into(), 0, 0),
             Files::Failed(error) => (CHECKING.into(), 0, 0).with_failure(error),
         },
@@ -637,7 +639,9 @@ fn install_failure() -> Option<String> {
 /// `boolean nativeReady(String home)` — the prepared resources and their files are complete.
 /// **The only installed signal.**
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeReady<'l>(
+pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeReady<
+    'l,
+>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
     home: JString<'l>,
@@ -648,7 +652,9 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
 
 /// `String nativeVersion()` — `"<engine version>;<minecraft version>;<build commit>"`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeVersion<'l>(
+pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeVersion<
+    'l,
+>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
 ) -> jstring {
@@ -685,7 +691,9 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
 use horizon_client_render::android_runtime::host::{HostEvent, host_push};
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostKey<'l>(
+pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostKey<
+    'l,
+>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
     token: JString<'l>,
@@ -701,7 +709,9 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostLook<'l>(
+pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostLook<
+    'l,
+>(
     _env: JNIEnv<'l>,
     _class: JClass<'l>,
     dx: jni::sys::jdouble,
@@ -774,7 +784,9 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostText<'l>(
+pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostText<
+    'l,
+>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
     text: JString<'l>,
@@ -787,7 +799,9 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
 
 /// Voice chat: the host's microphone samples (16 kHz mono PCM16).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostMic<'l>(
+pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostMic<
+    'l,
+>(
     env: JNIEnv<'l>,
     _class: JClass<'l>,
     data: jni::objects::JShortArray<'l>,
@@ -814,7 +828,9 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
 
 /// Skin & Cape changed in the host: PNG paths (empty = none) and `slim`/`classic`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostSkin<'l>(
+pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostSkin<
+    'l,
+>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
     skin: JString<'l>,
@@ -856,7 +872,9 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
 
 /// The next notice (`title\ntext`) for a system notification, else `null`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostNotice<'l>(
+pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostNotice<
+    'l,
+>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
 ) -> jstring {
@@ -868,7 +886,9 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
 
 /// What the player is doing (`scene\tworld\tserver\tplayers`), for the host's rich presence.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostStatus<'l>(
+pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostStatus<
+    'l,
+>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
 ) -> jstring {
@@ -881,7 +901,9 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
 /// Bit 0 pointer captured · bit 1 keyboard wanted · bit 4 skin dialog · bit 8 mic permission ·
 /// bit 16 mic wanted · bit 32 text field. **Bit values are contract.**
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostPoll<'l>(
+pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNative_nativeHostPoll<
+    'l,
+>(
     _env: JNIEnv<'l>,
     _class: JClass<'l>,
 ) -> jint {

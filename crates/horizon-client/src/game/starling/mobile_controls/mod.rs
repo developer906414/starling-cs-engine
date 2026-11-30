@@ -36,9 +36,7 @@ pub(super) struct MobileControls {
 fn controls_drawn(now: bool, drawn: bool, in_world: bool) -> bool {
     // CS Launcher draws the only controls: the engine's own never show in a host run, even if
     // the profile's `horizon-touch.json` (carried over from a Starling install) says otherwise.
-    now == drawn
-        && (now || in_world)
-        && !horizon_client_render::android_runtime::host::host_mode()
+    now == drawn && (now || in_world) && !horizon_client_render::android_runtime::host::host_mode()
 }
 
 impl Game<'_> {

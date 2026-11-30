@@ -21,7 +21,9 @@ use horizon_client_render::android_runtime::host::{
     HostEvent, host_hotbar, host_mode, host_note_processed, host_take,
 };
 use mod_api::KeyAction as ModKeyAction;
-use winit::event::{DeviceId, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
+use winit::event::{
+    DeviceId, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
+};
 use winit::keyboard::{Key, NamedKey, PhysicalKey};
 
 impl Game<'_> {
@@ -169,11 +171,12 @@ impl Game<'_> {
             return None;
         }
         let [width, height] = self.touch_size();
-        horizon_client::android_controls::hotbar_slot(width as f32, height as f32, [
-            x as f32, y as f32,
-        ])
+        horizon_client::android_controls::hotbar_slot(
+            width as f32,
+            height as f32,
+            [x as f32, y as f32],
+        )
     }
-
 }
 
 fn host_state(down: bool) -> ElementState {

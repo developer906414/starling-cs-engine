@@ -9,7 +9,7 @@
 //
 // Nothing here talks to the OS: pure state, so it builds and is unit-tested on every platform.
 // Only the Android build feeds it.
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -34,7 +34,11 @@ pub enum HostEvent {
     ReleaseAll,
     /// The local player's own skin / cape changed in the host: PNG paths (empty = none) and
     /// `slim`/`classic`. Applied only where no account or server texture wins.
-    Skin { skin: String, model: String, cape: String },
+    Skin {
+        skin: String,
+        model: String,
+        cape: String,
+    },
 }
 
 /// A click older than this when the game gets to it was meant for a screen that is gone (a stall,
@@ -50,7 +54,9 @@ static HOST_TEXT_FIELD: AtomicBool = AtomicBool::new(false);
 static EVENTS: LazyLock<Mutex<Vec<(Instant, HostEvent)>>> = LazyLock::new(Mutex::default);
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The launcher drives input: the engine draws no touch controls and ignores window touches.
@@ -112,7 +118,10 @@ pub fn host_release_all_keys() {
     }
     for button in 0..=4u8 {
         if buttons & (1 << button) != 0 {
-            host_push(HostEvent::Button { button, down: false });
+            host_push(HostEvent::Button {
+                button,
+                down: false,
+            });
         }
     }
 }
@@ -419,7 +428,9 @@ mod tests {
     static TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn turn() -> std::sync::MutexGuard<'static, ()> {
-        TESTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        TESTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn clear() {
