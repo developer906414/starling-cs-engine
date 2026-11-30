@@ -28,6 +28,7 @@ use jni::{
 };
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use winit::platform::android::activity::AndroidApp;
 
 /// Intent extra carrying the launch request. **Contract.**
@@ -441,6 +442,89 @@ fn jstring_result(env: &mut JNIEnv<'_>, text: Option<String>) -> jstring {
     }
 }
 
+// The install service has no NativeActivity, so android.rs's platform hooks are never set there.
+// The InstallListener is itself an Android Context (CsEngineInstallService extends Service): keep a
+// global ref to it and answer the two hooks the on-device preparer needs from that Context.
+static HEADLESS_VM: OnceLock<JavaVM> = OnceLock::new();
+static HEADLESS_CONTEXT: OnceLock<jni::objects::GlobalRef> = OnceLock::new();
+
+fn install_headless_hooks(env: &mut JNIEnv<'_>, context: &JObject<'_>) {
+    if let Ok(vm) = env.get_java_vm() {
+        let _ = HEADLESS_VM.set(vm);
+    }
+    if let Ok(global) = env.new_global_ref(context) {
+        let _ = HEADLESS_CONTEXT.set(global);
+    }
+    let _ = horizon_client::platform::set(horizon_client::platform::Hooks {
+        open_folder: |_| false,
+        pick_file: || false,
+        clipboard_get: || None,
+        clipboard_set: |_| false,
+        open_link: |_| false,
+        seal: |_| None,
+        open: |_| None,
+        library_dir: headless_library_dir,
+        asset: headless_asset,
+        keep_working: |_, _, _| {},
+    });
+}
+
+fn with_headless_env<T>(f: impl for<'local> FnOnce(&mut JNIEnv<'local>) -> Option<T>) -> Option<T> {
+    let vm = HEADLESS_VM.get()?;
+    let mut env = vm.attach_current_thread().ok()?;
+    f(&mut env)
+}
+
+fn headless_library_dir() -> Option<PathBuf> {
+    with_headless_env(|env| {
+        let context = HEADLESS_CONTEXT.get()?.as_obj();
+        let info = env
+            .call_method(context, "getApplicationInfo", "()Landroid/content/pm/ApplicationInfo;", &[])
+            .ok()?
+            .l()
+            .ok()?;
+        let dir = env.get_field(&info, "nativeLibraryDir", "Ljava/lang/String;").ok()?.l().ok()?;
+        Some(PathBuf::from(String::from(env.get_string(&dir.into()).ok()?)))
+    })
+}
+
+fn headless_asset(name: &str) -> Option<Vec<u8>> {
+    with_headless_env(|env| {
+        let context = HEADLESS_CONTEXT.get()?.as_obj();
+        let assets = env
+            .call_method(context, "getAssets", "()Landroid/content/res/AssetManager;", &[])
+            .ok()?
+            .l()
+            .ok()?;
+        let name = env.new_string(name).ok()?;
+        let stream = env
+            .call_method(
+                &assets,
+                "open",
+                "(Ljava/lang/String;)Ljava/io/InputStream;",
+                &[JValue::Object(&name.into())],
+            )
+            .ok()?
+            .l()
+            .ok()?;
+        let mut out = Vec::new();
+        loop {
+            let buf = env.byte_array_from_slice(&[0u8; 8192]).ok()?;
+            let read = env
+                .call_method(&stream, "read", "([B)I", &[JValue::Object(&buf.into())])
+                .ok()?
+                .i()
+                .ok()?;
+            if read <= 0 {
+                break;
+            }
+            let bytes = env.convert_byte_array(&buf).ok()?;
+            out.extend_from_slice(&bytes[..read as usize]);
+        }
+        Some(out)
+    })
+}
+
 /// `String nativeInstall(String home, String cache, String engineData, InstallListener listener)`
 ///
 /// Returns `null` on success, otherwise the error text. `listener.onProgress(String stage, long
@@ -475,6 +559,8 @@ pub extern "system" fn Java_com_craftstudio_cslauncher_engine_horizon_HorizonNat
             Some(format!("Cannot create engine folders: {error}")),
         );
     }
+    // The service is a Context: install the platform hooks the on-device preparer needs.
+    install_headless_hooks(&mut env, &listener);
     if let Err(error) = stage_engine_data(&engine_data, &home) {
         return jstring_result(&mut env, Some(format!("Cannot stage engine data: {error}")));
     }
